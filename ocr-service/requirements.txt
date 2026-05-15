@@ -1,0 +1,9 @@
+fastapi==0.115.5
+uvicorn[standard]==0.32.0
+paddlepaddle==3.0.0rc1
+paddleocr==3.0.0
+opencv-python-headless==4.10.0.84
+Pillow==11.0.0
+python-multipart==0.0.12
+celery[redis]==5.4.0
+redis==5.2.0

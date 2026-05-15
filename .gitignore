@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.db
+*.db-journal
+.env
+/tmp/
+*.log
+deploy_update.js
+check_users.js
+create_users.js
+server/create_users_remote.js
+server/check_users.js

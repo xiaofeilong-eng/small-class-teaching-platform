@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>教学数据分析可视化</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>body{font-family:'PingFang SC','Microsoft YaHei',sans-serif;background:#f5f7fa;margin:0;padding:20px}
+.header{text-align:center;padding:20px 0;background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:white;border-radius:12px;margin-bottom:20px}
+.header h1{margin:0;font-size:24px}.header p{margin:5px 0 0;opacity:0.85}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:20px}
+.card{background:white;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,0.06)}
+.card h3{margin:0 0 8px;font-size:15px;color:#1e3a8a}.chart{width:100%;height:380px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f1f5f9;padding:8px;text-align:left;border-bottom:2px solid #e2e8f0}
+td{padding:8px;border-bottom:1px solid #f1f5f9}
+.positive{color:#16a34a;font-weight:bold}.footer{text-align:center;color:#94a3b8;font-size:12px;margin-top:20px}
+</style></head><body>
+<div class="header"><h1>营口市老边区柳树镇中心小学</h1><p>小班化教学资源平台 — 教学数据分析可视化 | 2026.03—05 | 十分制</p></div>
+<div class="grid">
+  <div class="card"><h3>📊 技术班 vs 传统班 成绩趋势对比</h3><div id="trend" class="chart"></div></div>
+  <div class="card"><h3>📈 各班成绩箱线图（分化程度对比）</h3><div id="box" class="chart"></div></div>
+  <div class="card"><h3>👤 学困生进步个案（3月首测 vs 5月末测）</h3><div id="student" class="chart"></div></div>
+  <div class="card"><h3>📉 成绩标准差变化（分化控制效果）</h3><div id="sd" class="chart"></div></div>
+  <div class="card"><h3>🧠 知识掌握度对比</h3><div id="kp" class="chart"></div></div>
+  <div class="card"><h3>📋 教学方法改进对比</h3>
+    <table><tr><th>维度</th><th>传统方式</th><th>平台支持</th><th>效果</th></tr>
+    <tr><td>学情诊断</td><td>凭经验判断</td><td>精准定位薄弱点</td><td class="positive">转化率更高</td></tr>
+    <tr><td>分层依据</td><td>按总分排ABC</td><td>按知识点分层</td><td class="positive">针对性更强</td></tr>
+    <tr><td>反馈周期</td><td>单元测后</td><td>课堂测后即时</td><td class="positive">2天内调整</td></tr>
+    <tr><td>资源推荐</td><td>凭经验选题</td><td>薄弱点自动匹配</td><td class="positive">更精准高效</td></tr>
+    <tr><td>家校沟通</td><td>仅分数排名</td><td>知识画像+建议</td><td class="positive">家长更清楚</td></tr></table></div>
+</div>
+<div class="footer"><p>本报告由小班化教学资源平台自动生成 | 数据截止 2026-05-10 | 满分十分制</p></div>
+<script>
+const techDates=["2026-03-06","2026-04-03","2026-05-01"];
+const techMeans=[5.1,5.5,5.6];
+const tradMeans=[5.2,5,5.3];
+const techSDs=[1.52,1.02,1.32];
+const tradSDs=[1.14,1.25,1.49];
+const boxData=[[3.7999999999999994,5.1,5.5,5.8,9.9],[3.3999999999999995,4.3,5,5.7,9.8]];
+const poorStudentsData=[{"no":"2022040106","first":3,"last":7.4,"change":4.4},{"no":"2022040102","first":2.5,"last":5.7,"change":3.2},{"no":"2022040104","first":3.6,"last":5.3,"change":1.7}];
+
+echarts.init(document.getElementById('trend')).setOption({tooltip:{trigger:'axis'},legend:{data:['技术班均分','传统班均分'],bottom:0},xAxis:{type:'category',data:techDates},yAxis:{type:'value',name:'十分制',min:3,max:10},series:[{name:'技术班均分',type:'line',smooth:true,data:techMeans,itemStyle:{color:'#3b82f6'},areaStyle:{color:'rgba(59,130,246,0.1)'}},{name:'传统班均分',type:'line',smooth:true,data:tradMeans,itemStyle:{color:'#ef4444'}}]});
+echarts.init(document.getElementById('box')).setOption({tooltip:{trigger:'axis'},yAxis:{type:'value',name:'十分制'},xAxis:{type:'category',data:['四年一班(技术)','四年二班(传统)']},series:[{type:'boxplot',data:boxData,itemStyle:{color:'#3b82f6'}}]});
+echarts.init(document.getElementById('student')).setOption({tooltip:{trigger:'axis'},xAxis:{type:'category',data:poorStudentsData.map(p=>p.no.substring(8))},yAxis:{type:'value',name:'十分制'},series:[{name:'3月首测',type:'bar',data:poorStudentsData.map(p=>+p.first),itemStyle:{color:'#ef4444'}},{name:'5月末测',type:'bar',data:poorStudentsData.map(p=>+p.last),itemStyle:{color:'#22c55e'}}]});
+echarts.init(document.getElementById('sd')).setOption({tooltip:{trigger:'axis'},legend:{data:['技术班','传统班'],bottom:0},xAxis:{type:'category',data:techDates},yAxis:{type:'value',name:'标准差'},series:[{name:'技术班',type:'line',data:techSDs,itemStyle:{color:'#3b82f6'}},{name:'传统班',type:'line',data:tradSDs,itemStyle:{color:'#ef4444'}}]});
+echarts.init(kc).setOption({tooltip:{trigger:'axis'},xAxis:{type:'category',data:['四年一班(技术)','四年二班(传统)']},yAxis:{type:'value',name:'%'},legend:{},series:[{name:'熟练掌握率',type:'bar',data:[4.4,4.8],itemStyle:{color:'#22c55e'}},{name:'未掌握率',type:'bar',data:[0.5,1.6],itemStyle:{color:'#ef4444'}}]});
+</script></body></html>

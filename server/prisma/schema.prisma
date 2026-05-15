@@ -1,0 +1,293 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== 用户与权限 ====================
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  realName     String
+  role         String   @default("teacher") // admin / teacher
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  examSessions ExamSession[]
+  resources    Resource[]
+  favorites    Favorite[]
+}
+
+// ==================== 年级 / 学科 / 班级 ====================
+
+model Grade {
+  id        Int      @id @default(autoincrement())
+  name      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  classes          Class[]
+  students         Student[]
+  examSessions     ExamSession[]
+  knowledgePoints  KnowledgePoint[]
+}
+
+model Subject {
+  id        Int      @id @default(autoincrement())
+  name      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  examSessions     ExamSession[]
+  knowledgePoints  KnowledgePoint[]
+  knowledgeMastery KnowledgeMastery[]
+  resources        Resource[]
+}
+
+model Class {
+  id        Int      @id @default(autoincrement())
+  name      String
+  gradeId   Int
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  grade     Grade     @relation(fields: [gradeId], references: [id])
+  students  Student[]
+  examSessions ExamSession[]
+}
+
+// ==================== 学生（仅学号，无姓名） ====================
+
+model Student {
+  id        Int      @id @default(autoincrement())
+  studentNo String   @unique
+  gradeId   Int
+  classId   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  grade   Grade @relation(fields: [gradeId], references: [id])
+  class   Class @relation(fields: [classId], references: [id])
+  answers StudentAnswer[]
+  mastery KnowledgeMastery[]
+
+  @@index([gradeId, classId])
+}
+
+// ==================== 考试场次 ====================
+
+model ExamSession {
+  id        Int      @id @default(autoincrement())
+  name      String
+  subjectId Int
+  gradeId   Int
+  classId   Int
+  testType  String   @default("unit_quiz") // classroom_test / unit_quiz / comprehensive
+  testDate  DateTime @default(now())
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subject   Subject    @relation(fields: [subjectId], references: [id])
+  grade     Grade      @relation(fields: [gradeId], references: [id])
+  class     Class      @relation(fields: [classId], references: [id])
+  creator   User       @relation(fields: [createdBy], references: [id])
+  papers    ExamPaper[]
+
+  @@index([gradeId, subjectId, testDate])
+  @@index([classId])
+}
+
+// ==================== 试卷 ====================
+
+model ExamPaper {
+  id            Int      @id @default(autoincrement())
+  sessionId     Int
+  fileUrl       String?
+  totalScore    Float?
+  questionCount Int?
+  status        String   @default("pending") // pending / processing / done / error
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  session   ExamSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([sessionId])
+}
+
+// ==================== 题目 ====================
+
+model Question {
+  id             Int      @id @default(autoincrement())
+  paperId        Int
+  sortOrder      Int      @default(0)
+  content        String
+  contentType    String   @default("text") // text / rich / image / audio / mixed
+  questionType   String   @default("single_choice")
+  options        String?  // JSON string
+  standardAnswer String?
+  maxScore       Float
+  kpIds          String   @default("[]") // JSON array of ints, e.g. "[1,2,3]"
+  source         String   @default("manual")
+  ocrConfidence  Float?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  paper   ExamPaper       @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  answers StudentAnswer[]
+
+  @@index([paperId, sortOrder])
+}
+
+// ==================== 学生答题 ====================
+
+model StudentAnswer {
+  id          Int      @id @default(autoincrement())
+  questionId  Int
+  studentId   Int
+  answer      String?
+  actualScore Float?
+  isCorrect   Boolean?
+  ocrRaw      String?
+  correctedBy String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  student  Student  @relation(fields: [studentId], references: [id])
+
+  @@unique([questionId, studentId])
+  @@index([studentId, questionId])
+}
+
+// ==================== 知识点（树形层级） ====================
+
+model KnowledgePoint {
+  id        Int      @id @default(autoincrement())
+  parentId  Int?
+  name      String
+  subjectId Int
+  gradeId   Int
+  level     Int      @default(1)
+  isLeaf    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent   KnowledgePoint?  @relation("KpTree", fields: [parentId], references: [id])
+  children KnowledgePoint[] @relation("KpTree")
+  subject  Subject          @relation(fields: [subjectId], references: [id])
+  grade    Grade            @relation(fields: [gradeId], references: [id])
+  mastery  KnowledgeMastery[]
+
+  @@index([subjectId, gradeId])
+  @@index([parentId])
+}
+
+// ==================== 知识掌握度 ====================
+
+model KnowledgeMastery {
+  id           Int      @id @default(autoincrement())
+  studentId    Int
+  kpId         Int
+  subjectId    Int
+  masteryLevel String   @default("not_mastered") // not_mastered / basic / intermediate / proficient
+  source       String   @default("auto") // auto / manual
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  student Student        @relation(fields: [studentId], references: [id])
+  kp      KnowledgePoint @relation(fields: [kpId], references: [id])
+  subject Subject        @relation(fields: [subjectId], references: [id])
+
+  @@unique([studentId, kpId])
+  @@index([studentId, subjectId])
+  @@index([kpId, masteryLevel])
+}
+
+// ==================== 教学资源库 ====================
+
+model Resource {
+  id            Int      @id @default(autoincrement())
+  title         String
+  description   String?
+  subjectId     Int
+  gradeId       Int
+  kpIds         String   @default("[]") // JSON array
+  type          String   @default("other") // courseware / lesson_plan / exercise / micro_video / audio / other
+  fileUrl       String
+  fileSize      Int?
+  fileType      String?
+  uploadedBy    String
+  downloadCount Int      @default(0)
+  favoriteCount Int      @default(0)
+  isPublic      Boolean  @default(true)
+  platform      String?  // 'local' | 'smartedu' — 资源来源平台
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subject   Subject    @relation(fields: [subjectId], references: [id])
+  uploader  User       @relation(fields: [uploadedBy], references: [id])
+  favorites Favorite[]
+
+  @@index([subjectId, gradeId])
+}
+
+model Favorite {
+  id         Int      @id @default(autoincrement())
+  userId     String
+  resourceId Int
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id])
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+}
+
+// ==================== 系统配置 ====================
+
+model SystemConfig {
+  key         String   @id
+  value       String   @default("") // JSON string
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+// ==================== 操作日志 ====================
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     String?
+  action     String
+  resource   String
+  resourceId String?
+  detail     String?  // JSON string
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ==================== AI 大模型厂商配置 ====================
+
+model ApiProvider {
+  id          Int      @id @default(autoincrement())
+  name        String                          // 厂商名称，如 "DeepSeek"
+  baseUrl     String                          // API 地址，如 https://api.deepseek.com
+  apiKey      String                          // API Key
+  model       String   @default("deepseek-chat") // 默认模型名
+  isActive    Boolean  @default(false)        // 是否启用
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([name])
+}
